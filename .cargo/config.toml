@@ -1,0 +1,46 @@
+[build]
+target = "wasm32-unknown-unknown"
+
+[target.wasm32-unknown-unknown]
+rustflags = [
+
+  # stack alwasy grows down (toward lower adresses)
+  # wasm uses pages (64k a pop exactly 0x1000 bytes)
+
+  # Default memory mapping:
+  # 0x0000 : global-base                            Empty
+  # global-base : __data_end                        Statics
+  # __data_end  : __heap_base                       Stack
+  # __heap_base : .....                             Heap
+
+  # With --stack-first, and this seems default in newer Rustr versions!:
+  # 0x0000      : zstack-size                       Stack
+  # zstack-size : global-base                       Empty
+  # global-base : __data_end                        Statics
+  # __data_end  : __heap_base                       Nothing, shoud be the same offset
+  # __heap_base : .....                             Heap  
+
+
+  # WARNING: all memmory up to __heap_base needs to be in th INITIAL memory (as supplied by JS)
+
+  "-C", "link-arg=--stack-first",
+  # "-C", "link-arg=--global-base=6553600",
+
+  "-C", "target-feature=+simd128",
+  "-C", "link-arg=--import-memory",
+  "-C", "link-arg=--shared-memory",
+
+
+  # zstack-size == global-base == 2MiB and rus tis retarded for not accepting hex there
+  "-C", "link-arg=-zstack-size=0x200000",
+  "-C", "link-arg=--global-base=2097152",
+  # This makes zstack-size == global-base We can use this to create a hole alter if we want to manually us rhti memory range
+
+  # "-C", "link-arg=--max-memory=0x4000000", # 64MB in byte (which is > 42MB that it needs now)
+  "-C", "link-arg=--max-memory=67108864",# 64MB in byte (which is > 42MB that it needs now)
+
+  "-C", "link-arg=--export=__stack_pointer",
+  "-C", "target-feature=+atomics,+bulk-memory,+mutable-globals",
+
+  "-C", "link-arg=-zstack-size=0x10000", #exactly 1 page for the aux stack (only used before JS sets the per worker stack)
+]
