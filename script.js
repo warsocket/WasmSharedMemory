@@ -12,7 +12,7 @@ let wasm
 let workers = []
 let ptr
 let imageDataBuffer
-let imageDataLocal = new ImageData(1920,1080)
+let imageDataLocal = new ImageData(X,Y)
 
 let round = 0
 let ctx
@@ -75,7 +75,7 @@ async function main(){
 
     wasm = await setupWasm(memory)
 
-    ptr = wasm.instance.exports.dib_ptr()
+    ptr = wasm.instance.exports.allocate()
     imageDataBuffer = new Uint8ClampedArray(memory.buffer, ptr, 1920 * 1080 * 4)
 
 

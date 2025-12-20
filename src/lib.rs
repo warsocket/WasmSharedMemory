@@ -7,17 +7,33 @@ const RATIO:f32 =  (X as f32) / (Y as f32);
 
 const THREADS:usize = 32; //32 is max without rearranging wasm memory again (zstack-size, global-base etc)
 
-
 const DIB_SIZE:usize = X*Y*4;
-static mut DIB:[u8;DIB_SIZE] = [0;DIB_SIZE];
+// static mut DIB:[u8;DIB_SIZE] = [0;DIB_SIZE];
+
+
+// #[unsafe(no_mangle)]
+// #[allow(static_mut_refs)]
+// extern "C" fn dib_ptr() -> *const u8{
+//     unsafe{
+//         DIB.as_ptr()
+//     }
+// }
+
+static mut DIB_REF:Option<&mut [u8]> = None;
 
 #[unsafe(no_mangle)]
 #[allow(static_mut_refs)]
-extern "C" fn dib_ptr() -> *const u8{
+extern "C" fn allocate() ->  *const u8{
     unsafe{
-        DIB.as_ptr()
+        // DIB_REF = Some(&mut Vec::with_capacity(DIB_SIZE));
+
+        //THis creates an UNINITIALISED slice!
+        DIB_REF = Some(Box::leak(vec![0u8; DIB_SIZE].into_boxed_slice()));
+        DIB_REF.as_mut().unwrap().as_mut_ptr()
     }
+    
 }
+
 
 unsafe extern "C" {
     fn console_log(ptr: *const u8, len: usize);
@@ -98,6 +114,10 @@ fn pixel(x:f32, y:f32, round:usize) -> [f32;4]{
 #[allow(static_mut_refs)]
 extern "C" fn step(threadId:usize, round:usize) -> (){
 
+    let dib = unsafe{
+        DIB_REF.as_mut().unwrap()
+    };
+
     let (start,stop) = get_thread_range(threadId, Y, THREADS);
     // let (start,stop) = (0,Y);
 
@@ -109,10 +129,10 @@ extern "C" fn step(threadId:usize, round:usize) -> (){
                 let (x_normal, y_normal) = transform(x,y);
                 let p = pixel(x_normal,y_normal,round);
 
-                DIB[offset] = c(p[0]);
-                DIB[offset+1] = c(p[1]);
-                DIB[offset+2] = c(p[2]);
-                DIB[offset+3] = c(p[3]);
+                dib[offset] = c(p[0]);
+                dib[offset+1] = c(p[1]);
+                dib[offset+2] = c(p[2]);
+                dib[offset+3] = c(p[3]);
 
             }
         }
